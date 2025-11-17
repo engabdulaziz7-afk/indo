@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مؤشر أسواق العقار في مكة وجدة</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>body{font-family:'Tajawal',sans-serif;}</style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-4 md:p-8">
+  <div id="root" class="max-w-7xl mx-auto"></div>
+
+  <script type="module">
+    import React, { useState, useEffect, useCallback } from 'https://esm.sh/react@18.2.0';
+    import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+    import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'https://esm.sh/recharts@2.12.0';
+
+    /* ---------- Icons ---------- */
+    const TrendUp = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>;
+    const TrendDown = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 17l-5-5m0 0l5-5m-5 5h12"/></svg>;
+    const Check = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>;
+    const Warn = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>;
+    const JeddahIcon = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>;
+    const KaabaIcon = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9.75l-9-5.25M12 12.75l9-5.25"/></svg>;
+    const HomeIcon = ({c}) => <svg className={c} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 21v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21m0 0h4.5V3.545M12.75 21h7.5V10.75M2.25 21h4.5V16.5M12.75 21h-3.879a1.5 1.5 0 01-1.06-.44l-4.12-4.12a1.5 1.5 0 010-2.121l4.12-4.12a1.5 1.5 0 011.06-.44H12.75z"/></svg>;
+
+    /* ---------- UI Components ---------- */
+    const TrendIndicator = ({v,l})=>{const pos=v>0;const I=pos?TrendUp:TrendDown;return <div className={`flex items-center text-sm ${pos?'text-green-400':'text-red-400'}`}><I c="w-4 h-4"/><span className="mx-1">{Math.abs(v)}%</span><span>{l}</span></div>;};
+    const InfoCard = ({t,i,ty})=>{
+      const ic={driver:<Check c="w-6 h-6 text-green-400"/>,risk:<Warn c="w-6 h-6 text-yellow-400"/>,district:<KaabaIcon c="w-6 h-6 text-amber-400"/>,property:<HomeIcon c="w-6 h-6 text-sky-400"/>};
+      return <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg p-6 border border-gray-700"><h3 className="text-lg font-bold mb-4">{t}</h3><ul className="space-y-3">{i.map((x,idx)=><li key={idx} className="flex items-start"><span className="ml-3 mt-1">{ic[ty]}</span><span className="text-gray-300">{x}</span></li>)}</ul></div>;
+    };
+    const MetricCard = ({t,v,t1,l1,t2,l2,d,c})=>{
+      const fmt=tick=>tick>=1e6?`${(tick/1e6).toFixed(1)}M`:tick>=1e3?`${(tick/1e3).toFixed(0)}k`:tick;
+      return <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg p-6 border border-gray-700"><h3 className="text-lg font-bold">{t}</h3><p className="text-4xl font-extrabold my-2">{v}</p><div className="flex items-center space-x-4 space-x-reverse"><TrendIndicator v={t1} l={l1}/>{t2!==undefined&&<TrendIndicator v={t2} l={l2}/>}</div><div className="h-40 mt-4"><ResponsiveContainer width="100%" height="100%"><AreaChart data={d} margin={{top:5,right:0,left:0,bottom:5}}><defs><linearGradient id={`g${c}`} x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={c} stopOpacity={.8}/><stop offset="95%" stopColor={c} stopOpacity={.1}/></linearGradient></defs><Tooltip contentStyle={{background:'rgba(20,20,20,.8)',border:'1px solid #4A5568',borderRadius:'8px',direction:'rtl',fontFamily:'Tajawal,sans-serif',color:'#E2E8F0'}} formatter={v=>[v.toLocaleString('ar-SA'),'القيمة']} labelFormatter={l=>`الشهر: ${l}`}/><XAxis dataKey="month" tick={{fill:'#A0AEC0',fontSize:12}} axisLine={false} tickLine={false}/><YAxis tickFormatter={fmt} tick={{fill:'#A0AEC0',fontSize:12}} axisLine={false} tickLine={false} orientation="right"/><Area type="monotone" dataKey="value" stroke={c} fillOpacity={1} strokeWidth={2} fill={`url(#g${c})`}/></AreaChart></ResponsiveContainer></div></div>;
+    };
+
+    /* ---------- Gemini REST Call (NO SDK) ---------- */
+    const fetchMarketData = async apiKey => {
+      if (!apiKey) throw new Error('API key missing');
+      const prompt = `أنت خبير عقاري سعودي. استخدم بحث Google للحصول على أحدث بيانات عقارية لجدة ومكة (تاريخ: ${new Date().toLocaleDateString('ar-SA')}) ثم أرجع JSON فقط داخل \`\`\`json ... \`\`\` بهيكل:
+      {
+        "jeddah": { "summary":"...", "priceIndex":8500, "volume":1234, "priceYoY":7.2, "priceMoM":1.1, "volumeYoY":5.0,
+          "topDistricts":[{"name":"الحمراء","growth":9.1}], "drivers":["رؤية 2030"], "risks":["فائض العرض"],
+          "priceHistory":[{"month":"Nov 2024","value":8000}], "volumeHistory":[{"month":"Nov 2024","value":1100}],
+          "propertyTypeInsights":[{"type":"فلل","price":12000,"trend":"↑ 8%"}] },
+        "mecca": { /* نفس الحقول */ }
+      }`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          contents:[{role:'user',parts:[{text:prompt}]}],
+          generationConfig:{responseMimeType:'text/plain',temperature:0.1},
+          tools:'google_search_retrieval'
+        })
+      });
+      if (!res.ok) throw new Error(`API ${res.status}`);
+      const json = await res.json();
+      let txt = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const match = txt.match(/```json\n([\s\S]*?)\n```/);
+      txt = match ? match[1] : txt.replace(/```json|```/g,'').trim();
+      const data = JSON.parse(txt);
+      const src = (json.candidates?.[0]?.groundingMetadata?.groundingChunks||[])
+        .map(c=>c.web).filter(w=>w?.uri&&w?.title)
+        .reduce((a,c)=>{if(!a.some(x=>x.uri===c.uri))a.push({uri:c.uri,title:c.title});return a;},[]);
+      return {data, sources:src};
+    };
+
+    /* ---------- Sources UI ---------- */
+    const Sources = ({s})=> s.length===0?null:<details className="text-center mb-6"><summary className="cursor-pointer underline text-gray-500 hover:text-gray-300">عرض المصادر</summary><div className="mt-3 p-4 bg-gray-800/50 rounded-lg border border-gray-700 max-w-2xl mx-auto text-right"><ul className="space-y-2">{s.map((x,i)=><li key={i}><a href={x.uri} target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300" title={x.title}>{x.title}</a></li>)}</ul></div></details>;
+
+    /* ---------- Main App ---------- */
+    const App = ()=>{
+      const storedKey = typeof localStorage !== 'undefined' ? localStorage.getItem('gemini_key') : '';
+      const [key,setKey]=useState(storedKey||'');
+      const [inp,setInp]=useState(storedKey||'');
+      const [err,setErr]=useState(null);
+      const [data,setData]=useState(null);
+      const [src,setSrc]=useState([]);
+      const [city,setCity]=useState('jeddah');
+      const [load,setLoad]=useState(!!storedKey);
+      const [upd,setUpd]=useState('');
+
+      const saveKey=()=>{if(!inp.trim()){setErr('أدخل المفتاح');return;}localStorage.setItem('gemini_key',inp);setKey(inp);setErr(null);};
+      const changeKey=()=>{localStorage.removeItem('gemini_key');setKey('');setData(null);setInp('');};
+
+      const fetchData = useCallback(async k=>{
+        setLoad(true);setErr(null);
+        try{
+          const {data:d,sources:s}=await fetchMarketData(k);
+          setData(d);setSrc(s);setUpd(new Date().toLocaleString('ar-SA',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}));
+        }catch(e){setErr(e.message);}
+        setLoad(false);
+      },[]);
+
+      useEffect(()=>{if(key)fetchData(key);},[key,fetchData]);
+
+      const skeleton = <div className="animate-pulse"><div className="h-8 bg-gray-700 rounded w-1/2 mx-auto mb-4"/><div className="bg-gray-800/50 p-6 rounded-xl mb-6 h-24"/><div className="grid md:grid-cols-2 gap-6 mb-6"><div className="h-80 bg-gray-800/50 rounded-xl"/><div className="h-80 bg-gray-800/50 rounded-xl"/></div><div className="grid md:grid-cols-4 gap-6"><div className="h-60 bg-gray-800/50 rounded-xl"/><div className="h-60 bg-gray-800/50 rounded-xl"/><div className="h-60 bg-gray-800/50 rounded-xl"/><div className="h-60 bg-gray-800/50 rounded-xl"/></div></div>;
+
+      const CityBtn = () => {
+        const cities=[{id:'jeddah',name:'جدة',ic:<JeddahIcon c="w-5 h-5"/>},{id:'mecca',name:'مكة',ic:<KaabaIcon c="w-5 h-5"/>}];
+        return <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-1 flex justify-center gap-2 max-w-sm mx-auto mb-8">{cities.map(c=><button key={c.id} onClick={()=>setCity(c.id)} className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md font-bold transition ${city===c.id?'bg-amber-500 text-gray-900':'text-gray-300 hover:bg-gray-700'}`}>{c.ic}{c.name}</button>)}</div>;
+      };
+
+      const active = data?.[city];
+
+      const keyUI = <div className="flex flex-col items-center p-8"><div className="w-full max-w-md bg-gray-800/50 border border-gray-700 rounded-xl p-8 text-center"><h2 className="text-2xl font-bold text-amber-400 mb-2">مفتاح Gemini API</h2><p className="text-gray-400 mb-6">أدخل مفتاحك لتشغيل التحليل</p><input type="password" value={inp} onChange={e=>setInp(e.target.value)} placeholder="المفتاح" className="w-full bg-gray-900 border border-gray-600 text-white rounded-lg px-4 py-2 mb-4 text-center placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500"/>{err&&<p className="text-red-400 text-sm mb-4">{err}</p>}<button onClick={saveKey} className="w-full bg-amber-600 text-gray-900 font-bold py-2 rounded-lg hover:bg-amber-500">حفظ وتحليل</button></div></div>;
+
+      return <div style={{backgroundImage:'radial-gradient(circle at top right,rgba(245,158,11,.1),transparent 40%),radial-gradient(circle at bottom left,rgba(59,130,246,.1),transparent 40%)'}}>
+        <header className="text-center mb-8"><h1 className="text-4xl md:text-5xl font-extrabold bg-gradient-to-r from-amber-400 to-amber-200 bg-clip-text text-transparent">مؤشر أسواق العقار في مكة وجدة</h1><p className="mt-2 text-lg text-gray-400">تحليلات مدعومة بـ Gemini + بحث Google</p></header>
+
+        {!key?keyUI:load?skeleton:err?<div className="text-center bg-red-900/50 border border-red-700 text-red-300 p-6 rounded-lg"><p className="font-bold text-xl">خطأ</p><p>{err}</p><button onClick={()=>fetchData(key)} className="mt-4 bg-red-600 text-white py-2 px-6 rounded-lg hover:bg-red-500">إعادة</button></div>:active?<>
+          <CityBtn/>
+          {upd&&<div className="text-center text-sm text-gray-500 mb-2">آخر تحديث: {upd}</div>}
+          <Sources s={src}/>
+          <div className="bg-gray-800/30 backdrop-blur-sm border border-amber-500/30 p-6 rounded-xl mb-6 text-center"><h2 className="text-xl font-bold text-amber-400 mb-2">ملخص {city==='jeddah'?'جدة':'مكة'}</h2><p className="text-gray-300 max-w-3xl mx-auto">{active.summary}</p></div>
+          <div className="grid md:grid-cols-2 gap-6 mb-6">
+            <MetricCard t="سعر المتر" v={`${active.priceIndex.toLocaleString('ar-SA')} ريال`} t1={active.priceYoY} l1="سنويًا" t2={active.priceMoM} l2="شهريًا" d={active.priceHistory||[]} c="#F59E0B"/>
+            <MetricCard t="حجم المعاملات" v={`${active.volume.toLocaleString('ar-SA')} صك`} t1={active.volumeYoY} l1="سنويًا" d={active.volumeHistory||[]} c="#3B82F6"/>
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <InfoCard t="أحياء النمو" i={(active.topDistricts||[]).map(d=>`${d.name}: +${d.growth}%`)} ty="district"/>
+            <InfoCard t="أنواع العقار" i={(active.propertyTypeInsights||[]).map(p=>`${p.type}: ${p.price.toLocaleString('ar-SA')} ريال/م² (${p.trend})`)} ty="property"/>
+            <InfoCard t="محركات السوق" i={active.drivers||[]} ty="driver"/>
+            <InfoCard t="مخاطر" i={active.risks||[]} ty="risk"/>
+          </div>
+          <div className="text-center mt-8"><button onClick={changeKey} className="text-sm text-gray-500 underline hover:text-gray-300">تغيير المفتاح</button></div>
+        </>:<></>
+
+        <footer className="text-center mt-12 text-gray-600 text-sm"><p>Google AI Studio – Gemini 1.5 Flash</p></footer>
+      </div>;
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App/>);
+  </script>
+</body>
+</html>
